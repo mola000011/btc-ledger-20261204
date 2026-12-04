@@ -12,9 +12,12 @@ Idea (see STRATEGY.md for the full reasoning):
   * One late, heavily confirmed entry: at step 240 (48 steps before the
     end) check whether the three alts' average trailing-48-step return
     is above +3%. If yes, buy 33% of holdings in each of ETH, SOL and
-    RAY. A 48-step window needs a real move to clear +3%, so noise does
-    not trigger it; entering late caps the drawdown exposure to the
-    last 47 steps of the window.
+    RAY — but only in an asset whose OWN trailing-48-step return is
+    positive. The average can clear +3% while one asset is falling
+    against BTC, and buying that one would drag the entry and deepen
+    the drawdown the score multiplies in. A 48-step window needs a real
+    move to clear +3%, so noise does not trigger it; entering late caps
+    the drawdown exposure to the last 47 steps of the window.
   * Otherwise hold BTC to the end.
 
 The bot mirrors the engine's balances from the lines it sees (it is
@@ -60,6 +63,7 @@ class Bot:
         self.token_bought = False
         self.token_sold = False
         self.entry_armed = False   # signal fired at ENTRY_STEP
+        self.entry_ok = set()      # assets whose own trailing return is positive
         self.entry_bought = set()  # assets already bought for the entry
 
     # -- ledger mirror -------------------------------------------------
@@ -126,16 +130,22 @@ class Bot:
 
         # Late entry: evaluate the signal once, on the first line of
         # ENTRY_STEP, from the trailing-48-step returns of all three alts.
+        # The average arms the entry, but an asset is bought only when its
+        # own trailing return is positive (see the header): a falling
+        # asset is vetoed even when the average clears the bar.
         if k == ENTRY_STEP and not self.entry_armed and not self.entry_bought:
             rets = [self.trailing_return(s, ENTRY_LOOKBACK) for s in ASSETS]
             rets = [r for r in rets if r is not None]
             if rets and sum(rets) / len(rets) > ENTRY_THRESHOLD:
                 self.entry_armed = True
+                self.entry_ok = {s for s in ASSETS
+                                 if (self.trailing_return(s, ENTRY_LOOKBACK)
+                                     or 0) > 0}
 
         # Buy RAY at ENTRY_STEP, ETH and SOL at ENTRY_STEP + 1 (their
         # lines arrive one step later). If an asset has no candle at its
         # buy step, buy it at the next line we see for it.
-        if self.entry_armed and a not in self.entry_bought:
+        if self.entry_armed and a in self.entry_ok and a not in self.entry_bought:
             buy_step = ENTRY_STEP if a == "RAY" else ENTRY_STEP + 1
             if k >= buy_step:
                 spend = (self.equity() * ENTRY_PCT) // 100
