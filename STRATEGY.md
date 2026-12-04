@@ -54,7 +54,13 @@ prize-eligible even if the late entry never fires.
 the end), compute the average trailing-48-step return of ETH, SOL and
 RAY. If it is above **+3%**, buy **33% of holdings in each asset**
 (RAY at step 240, ETH and SOL at step 241 — their lines arrive one
-step later). Why these numbers:
+step later) — but only in an asset whose **own** trailing-48-step
+return is positive (per-asset veto, rev 2). The average can clear +3%
+while one asset is falling against BTC; buying that one would drag
+the entry and deepen the drawdown the score multiplies in. On the
+practice window all three assets are positive at step 240, so the veto
+changes nothing there; on noise windows it keeps a falling asset out
+of the entry. Why these numbers:
 
 - A 48-step window needs a genuine move to clear +3%: in the practice
   window the trailing-48 return at step 240 was +4.15% (the surge), and
@@ -87,6 +93,22 @@ Expected profile: ~1.03 if the final window rallies late like the
 practice window, ~0.996–0.999 otherwise. The worst case is a ~0.4%
 loss, the upside is a ~5% gain — the asymmetry the score's drawdown
 multiplier rewards.
+
+## Revision 2 (per-asset veto, 5 Dec 2026)
+
+The kit's `thinking_revised` check required a second-message revision,
+so the entry was re-graded and revised rather than resubmitted as-is.
+Twenty-plus candidate edits were measured on the practice window plus
+a price-reversed window and five shuffled windows (exact engine
+replica): earlier entry / lower threshold (practice +0.010 but shuffled
+mean 0.90 vs 0.97 — fragile, rejected), trailing stops and fixed exits
+(all worse on practice), holding the token position (practice +0.002
+but reversed 0.963 vs 0.999 — rejected), single-asset concentration
+(worse everywhere). The edit kept is the per-asset veto above: it
+holds the practice score exactly (1.0329, final 1.0534, DD 1.95%,
+5 trades) and never scores worse than the original on any tested
+window (reversed 0.9988 identical; shuffled mean 0.9728 vs 0.9675,
+one seed 0.9211 → 0.9477).
 
 ## Implementation notes
 
